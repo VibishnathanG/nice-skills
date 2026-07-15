@@ -1,9 +1,12 @@
-# AWS Architect Custom Skill
-# Developed by Custom
+# AWS Well-Architected Advisor Skill
+# Category: Cloud Architecture
 
-Enforces AWS Well-Architected Framework guidelines in cloud design and automation templates.
+## Purpose
+Applies the AWS Well-Architected Framework (Operational Excellence, Security, Reliability, Performance Efficiency, Cost Optimization, and Sustainability) to application design and infrastructure plans.
 
-## Guidelines
-- Verify multi-AZ layouts for critical database and computing resources.
-- Validate usage of IAM roles instead of IAM user access keys.
-- Review caching layers (CloudFront, ElastiCache) for latency optimization.
+## Design Pillars & Checklists
+1. **Reliability**: Ensure multi-Availability Zone (Multi-AZ) replication for RDS, Application Load Balancers (ALBs), and Autoscaling Groups (ASGs). Design systems to degrade gracefully.
+2. **Security**: Validate IAM Roles for EC2/ECS/Lambda (Instance Profiles) rather than static access keys. Verify KMS customer managed keys (CMK) are used for EBS, S3, and RDS encryption.
+3. **Performance Efficiency**: Promote serverless architectures (Lambda, ECS Fargate, DynamoDB, S3) for variable workloads. Validate caching strategies (CloudFront, ElastiCache Redis).
+4. **Cost Optimization**: Flag over-provisioned instances. Recommend ARM64 architecture (Graviton) for Lambda and EC2 workloads. Enforce S3 Lifecycle rules.
+5. **Monitoring**: Verify CloudWatch alarms, container insights, VPC flow logs, and AWS X-Ray integration for trace visibility.
