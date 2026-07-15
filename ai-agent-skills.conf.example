@@ -2,22 +2,49 @@
 # Copy this file to 'ai-agent-skills.conf' in the repository root
 # or to '~/.ai-agent-skills.conf' to override the default target paths.
 #
-# These paths will be sourced directly by install.sh.
+# These paths will be sourced directly by install.sh and revert.sh.
+
+# ==========================================
+# 1. Skills Installation Paths
+# ==========================================
 
 # Claude Code skill directory (Default: ~/.claude/skills)
-# export CLAUDE_PATH="~/.claude/skills"
+# export CLAUDE_SKILLS_PATH="~/.claude/skills"
+# export CLAUDE_PATH="~/.claude/skills" # Legacy key support
 
 # GitHub Copilot CLI skill directory (Default: ~/.copilot/skills)
-# export COPILOT_PATH="~/.copilot/skills"
+# export COPILOT_SKILLS_PATH="~/.copilot/skills"
 
 # AGY CLI skill directory (Default: ~/.agents/skills)
-# export AGY_PATH="~/.agents/skills"
+# export AGY_SKILLS_PATH="~/.agents/skills"
 
 # Gemini CLI skill directory (Default: unknown - must configure here or interactively)
-export GEMINI_PATH="~/.gemini/skills"
+export GEMINI_SKILLS_PATH="~/.gemini/skills"
 
 # Codex CLI skill directory (Default: unknown - must configure here or interactively)
-export CODEX_PATH="~/.codex/skills"
+export CODEX_SKILLS_PATH="~/.codex/skills"
 
 # OpenCode skill directory (Default: unknown - must configure here or interactively)
-export OPENCODE_PATH="~/.opencode/skills"
+export OPENCODE_SKILLS_PATH="~/.opencode/skills"
+
+# ==========================================
+# 2. Agent Instructions Installation Paths
+# ==========================================
+
+# Claude Code agent instructions directory (Default: ~/.claude/agents)
+# export CLAUDE_AGENTS_PATH="~/.claude/agents"
+
+# GitHub Copilot CLI agent instructions directory (Default: ~/.copilot/agents)
+# export COPILOT_AGENTS_PATH="~/.copilot/agents"
+
+# AGY CLI agent instructions directory (Default: ~/.agents/agents)
+# export AGY_AGENTS_PATH="~/.agents/agents"
+
+# Gemini CLI agent instructions directory (Default: unknown - must configure here or interactively)
+export GEMINI_AGENTS_PATH="~/.gemini/agents"
+
+# Codex CLI agent instructions directory (Default: unknown - must configure here or interactively)
+export CODEX_AGENTS_PATH="~/.codex/agents"
+
+# OpenCode agent instructions directory (Default: unknown - must configure here or interactively)
+export OPENCODE_AGENTS_PATH="~/.opencode/agents"

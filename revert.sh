@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# revert.sh - Reverts skills installed by install.sh
+# revert.sh - Reverts skills & agents installed by install.sh
 #
-# Removes skills listed in manifest.yaml from target CLI skills folders.
+# Removes skills and agents listed in manifest.yaml from target CLI directories.
 # Supports interactive mode, CLI flags, dry-runs, and confirmation prompts.
 
 # Exit immediately if a command exits with a non-zero status
@@ -38,6 +38,20 @@ GEMINI_PATH=""
 CODEX_PATH=""
 OPENCODE_PATH=""
 
+CLAUDE_SKILLS_PATH=""
+COPILOT_SKILLS_PATH=""
+AGY_SKILLS_PATH=""
+GEMINI_SKILLS_PATH=""
+CODEX_SKILLS_PATH=""
+OPENCODE_SKILLS_PATH=""
+
+CLAUDE_AGENTS_PATH=""
+COPILOT_AGENTS_PATH=""
+AGY_AGENTS_PATH=""
+GEMINI_AGENTS_PATH=""
+CODEX_AGENTS_PATH=""
+OPENCODE_AGENTS_PATH=""
+
 # Source configurations if they exist
 if [ -f "$LOCAL_CONFIG" ]; then
   # shellcheck source=/dev/null
@@ -61,36 +75,55 @@ get_cli_name() {
   esac
 }
 
-# Get default folder path for a CLI
-get_cli_default_path() {
-  case "$1" in
-    claude) echo "~/.claude/skills" ;;
-    copilot) echo "~/.copilot/skills" ;;
-    agy) echo "~/.agents/skills" ;;
-    gemini) echo "" ;;
-    codex) echo "" ;;
-    opencode) echo "" ;;
-    *) echo "" ;;
-  esac
-}
-
-# Resolve target path (prefers config variables over defaults)
-get_cli_path() {
+# Resolve target path for skills (prefers config variables over defaults)
+get_cli_skills_path() {
   local cli="$1"
   local val=""
   case "$cli" in
-    claude) val="$CLAUDE_PATH" ;;
-    copilot) val="$COPILOT_PATH" ;;
-    agy) val="$AGY_PATH" ;;
-    gemini) val="$GEMINI_PATH" ;;
-    codex) val="$CODEX_PATH" ;;
-    opencode) val="$OPENCODE_PATH" ;;
+    claude) val="${CLAUDE_SKILLS_PATH:-$CLAUDE_PATH}" ;;
+    copilot) val="${COPILOT_SKILLS_PATH:-$COPILOT_PATH}" ;;
+    agy) val="${AGY_SKILLS_PATH:-$AGY_PATH}" ;;
+    gemini) val="${GEMINI_SKILLS_PATH:-$GEMINI_PATH}" ;;
+    codex) val="${CODEX_SKILLS_PATH:-$CODEX_PATH}" ;;
+    opencode) val="${OPENCODE_SKILLS_PATH:-$OPENCODE_PATH}" ;;
   esac
 
   if [ -n "$val" ]; then
     echo "$val"
   else
-    get_cli_default_path "$cli"
+    # Defaults
+    case "$cli" in
+      claude) echo "~/.claude/skills" ;;
+      copilot) echo "~/.copilot/skills" ;;
+      agy) echo "~/.agents/skills" ;;
+      *) echo "" ;;
+    esac
+  fi
+}
+
+# Resolve target path for agents (prefers config variables over defaults)
+get_cli_agents_path() {
+  local cli="$1"
+  local val=""
+  case "$cli" in
+    claude) val="$CLAUDE_AGENTS_PATH" ;;
+    copilot) val="$COPILOT_AGENTS_PATH" ;;
+    agy) val="$AGY_AGENTS_PATH" ;;
+    gemini) val="$GEMINI_AGENTS_PATH" ;;
+    codex) val="$CODEX_AGENTS_PATH" ;;
+    opencode) val="$OPENCODE_AGENTS_PATH" ;;
+  esac
+
+  if [ -n "$val" ]; then
+    echo "$val"
+  else
+    # Defaults
+    case "$cli" in
+      claude) echo "~/.claude/agents" ;;
+      copilot) echo "~/.copilot/agents" ;;
+      agy) echo "~/.agents/agents" ;;
+      *) echo "" ;;
+    esac
   fi
 }
 
@@ -101,31 +134,40 @@ expand_path() {
   echo "$p"
 }
 
-# Parses skills list out of manifest.yaml ignoring comments
-parse_manifest() {
+# Parses a specific section (e.g. skills or agents) out of manifest.yaml ignoring comments
+parse_manifest_section() {
+  local section="$1"
   if [ ! -f "$MANIFEST_FILE" ]; then
     echo -e "${RED}Error: Manifest file '$MANIFEST_FILE' not found.${NC}" >&2
     return 1
   fi
-  # Extracts values formatted as "- folder/subfolder" under the "skills:" section
-  sed -n '/^skills:/,$ { /^[[:space:]]*#/d; /^[[:space:]]*-/ { s/^[[:space:]]*-*[[:space:]]*//; s/[[:space:]]*#.*//; p } }' "$MANIFEST_FILE"
+  # POSIX-compliant awk block reader to parse only elements of the selected section
+  awk -v sec="^$section:" '
+    $0 ~ sec { in_sec = 1; next }
+    in_sec && /^[a-zA-Z]/ { in_sec = 0 }
+    in_sec && /^[[:space:]]*-/ {
+      sub(/^[[:space:]]*-*[[:space:]]*/, "");
+      sub(/[[:space:]]*#.*/, "");
+      if ($0 != "") print $0
+    }
+  ' "$MANIFEST_FILE"
 }
 
 # Display program usage
 show_help() {
-  echo -e "AI Agent Skills Distribution Reverter"
+  echo -e "AI Agent Skills & Agent Profiles Distribution Reverter"
   echo -e "Usage: $0 [options] [CLIs...]"
   echo -e ""
   echo -e "Options:"
-  echo -e "  -a, --all        Revert skills for all supported CLIs"
-  echo -e "  -f, --force      Revert skills without asking for confirmation"
+  echo -e "  -a, --all        Revert skills & agents for all supported CLIs"
+  echo -e "  -f, --force      Revert skills & agents without asking for confirmation"
   echo -e "  -d, --dry-run    Preview deletion steps without removing files"
   echo -e "  -h, --help       Show this help message"
   echo -e ""
   echo -e "CLIs:"
-  echo -e "  claude           Claude Code (~/.claude/skills)"
-  echo -e "  copilot          GitHub Copilot (~/.copilot/skills)"
-  echo -e "  agy              AGY CLI (~/.agents/skills)"
+  echo -e "  claude           Claude Code (~/.claude/skills | ~/.claude/agents)"
+  echo -e "  copilot          GitHub Copilot (~/.copilot/skills | ~/.copilot/agents)"
+  echo -e "  agy              AGY CLI (~/.agents/skills | ~/.agents/agents)"
   echo -e "  gemini           Gemini CLI"
   echo -e "  codex            Codex CLI"
   echo -e "  opencode         OpenCode"
@@ -135,8 +177,8 @@ show_help() {
 
 # Interactive selection menu for CLI choices
 interactive_menu() {
-  echo -e "${CYAN}=== AI Agent Skills Reverter ===${NC}"
-  echo "Which CLI(s) do you want to revert skills for?"
+  echo -e "${CYAN}=== AI Agent Skills & Agents Reverter ===${NC}"
+  echo "Which CLI(s) do you want to revert skills & agents for?"
   echo ""
   echo "1) Claude Code"
   echo "2) GitHub Copilot"
@@ -186,47 +228,52 @@ add_to_selected() {
   esac
 }
 
-# Revert skills for a specific CLI
-revert_skills_for_cli() {
+# Revert assets for a specific CLI and asset type (skills or agents)
+revert_assets_for_cli() {
   local cli="$1"
-  local force="$2"
-  local dry_run="$3"
+  local type="$2" # "skills" or "agents"
+  local force="$3"
+  local dry_run="$4"
 
   local name
   name=$(get_cli_name "$cli")
   local dest_path
-  dest_path=$(get_cli_path "$cli")
+  if [ "$type" = "skills" ]; then
+    dest_path=$(get_cli_skills_path "$cli")
+  else
+    dest_path=$(get_cli_agents_path "$cli")
+  fi
   local expanded_dest
   expanded_dest=$(expand_path "$dest_path")
 
   if [ -z "$expanded_dest" ]; then
-    echo -e "${YELLOW}Path for $name is not configured. Skipping.${NC}"
+    echo -e "${YELLOW}Path for $name $type is not configured. Skipping.${NC}"
     return 0
   fi
 
   if [ ! -d "$expanded_dest" ]; then
-    echo -e "${YELLOW}Destination directory for $name does not exist ($dest_path). Nothing to revert.${NC}"
+    echo -e "${YELLOW}Destination directory for $name $type does not exist ($dest_path). Nothing to revert.${NC}"
     return 0
   fi
 
-  echo -e "\n${BLUE}Reverting skills for $name from $dest_path...${NC}"
+  echo -e "\n${BLUE}Reverting $type for $name from $dest_path...${NC}"
 
-  # Get skills from manifest
-  local manifest_skills
-  if ! manifest_skills=$(parse_manifest); then
-    echo -e "${RED}Failed to read skills manifest.${NC}"
+  # Read items from manifest section
+  local manifest_items
+  if ! manifest_items=$(parse_manifest_section "$type"); then
+    echo -e "${RED}Failed to read manifest section '$type'.${NC}"
     return 1
   fi
 
-  if [ -z "$manifest_skills" ]; then
-    echo -e "${YELLOW}No skills defined in manifest.yaml.${NC}"
+  if [ -z "$manifest_items" ]; then
+    echo -e "${YELLOW}No $type defined in manifest.yaml.${NC}"
     return 0
   fi
 
   local reverted_count=0
 
-  for skill in $manifest_skills; do
-    local dest_dir="$expanded_dest/$skill"
+  for item in $manifest_items; do
+    local dest_dir="$expanded_dest/$item"
 
     if [ -e "$dest_dir" ]; then
       local do_delete="false"
@@ -234,7 +281,7 @@ revert_skills_for_cli() {
       if [ "$force" = "true" ]; then
         do_delete="true"
       else
-        echo -e "${YELLOW}Skill '$skill' is installed at '$dest_dir'.${NC}"
+        echo -e "${YELLOW}$type '$item' is installed at '$dest_dir'.${NC}"
         read -p "Remove it? [y/N/a/q]: " choice
         case "$choice" in
           [yY]*) do_delete="true" ;;
@@ -254,7 +301,7 @@ revert_skills_for_cli() {
           reverted_count=$((reverted_count + 1))
         fi
       else
-        echo -e "${YELLOW}Skipped '$skill'${NC}"
+        echo -e "${YELLOW}Skipped '$item'${NC}"
       fi
     fi
   done
@@ -264,15 +311,14 @@ revert_skills_for_cli() {
     if [ -f "$expanded_dest/.last_installed" ]; then
       rm -f "$expanded_dest/.last_installed"
     fi
-
     # Recursively find and delete empty subdirectories left behind (like custom/, anthropic/, etc.)
     find "$expanded_dest" -type d -empty -delete 2>/dev/null || true
   fi
 
   if [ "$dry_run" = "true" ]; then
-    echo -e "${BLUE}[Dry Run] Completed. Would remove $reverted_count skills from $dest_path${NC}"
+    echo -e "${BLUE}[Dry Run] Completed. Would remove $reverted_count $type from $dest_path${NC}"
   else
-    echo -e "${GREEN}Reverted $reverted_count skills from $dest_path${NC}"
+    echo -e "${GREEN}Reverted $reverted_count $type from $dest_path${NC}"
   fi
 }
 
@@ -316,9 +362,10 @@ if [ -z "$SELECTED_CLIS" ]; then
   interactive_menu
 fi
 
-# Run reverter for every selected CLI
+# Run reverter for every selected CLI (both skills and agents)
 for cli in $SELECTED_CLIS; do
-  revert_skills_for_cli "$cli" "$FORCE" "$DRY_RUN"
+  revert_assets_for_cli "$cli" "skills" "$FORCE" "$DRY_RUN"
+  revert_assets_for_cli "$cli" "agents" "$FORCE" "$DRY_RUN"
 done
 
 echo -e "\n${GREEN}Revert process completed!${NC}"

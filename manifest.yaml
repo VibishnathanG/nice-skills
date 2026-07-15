@@ -1,7 +1,8 @@
 # manifest.yaml
 #
-# List the skills you want to install. Only skills listed here will be copied by install.sh.
-# Keep the syntax: "  - <category>/<skill-name>"
+# List the skills and agent profiles you want to install.
+# Only folders listed here will be copied by install.sh.
+# Keep the syntax: "  - <category>/<name>"
 # Inline comments are supported.
 
 skills:
@@ -10,3 +11,8 @@ skills:
   - github/code-review
   - custom/devops-export
   - custom/aws-security
+
+agents:
+  - anthropic/coder-profile
+  - github/copilot-profile
+  - custom/devops-agent
