@@ -1,0 +1,12 @@
+# manifest.yaml
+#
+# List the skills you want to install. Only skills listed here will be copied by install.sh.
+# Keep the syntax: "  - <category>/<skill-name>"
+# Inline comments are supported.
+
+skills:
+  - anthropic/debugging
+  - anthropic/python
+  - github/code-review
+  - custom/devops-export
+  - custom/aws-security

@@ -1,0 +1,23 @@
+# Example Configuration File for ai-agent-skills
+# Copy this file to 'ai-agent-skills.conf' in the repository root
+# or to '~/.ai-agent-skills.conf' to override the default target paths.
+#
+# These paths will be sourced directly by install.sh.
+
+# Claude Code skill directory (Default: ~/.claude/skills)
+# export CLAUDE_PATH="~/.claude/skills"
+
+# GitHub Copilot CLI skill directory (Default: ~/.copilot/skills)
+# export COPILOT_PATH="~/.copilot/skills"
+
+# AGY CLI skill directory (Default: ~/.agents/skills)
+# export AGY_PATH="~/.agents/skills"
+
+# Gemini CLI skill directory (Default: unknown - must configure here or interactively)
+export GEMINI_PATH="~/.gemini/skills"
+
+# Codex CLI skill directory (Default: unknown - must configure here or interactively)
+export CODEX_PATH="~/.codex/skills"
+
+# OpenCode skill directory (Default: unknown - must configure here or interactively)
+export OPENCODE_PATH="~/.opencode/skills"

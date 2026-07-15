@@ -1,0 +1,18 @@
+# Local config files (loaded by install.sh)
+ai-agent-skills.conf
+
+# Temporary files created by install.sh during updates
+*.tmp
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log
+
+# Keep upstream folder structure, but ignore files inside the cloned repositories if you want a clean git status,
+# or we can allow the upstream repositories to remain uncommitted.
+# Let's ignore the cloned subdirectories under upstream to keep our repository lightweight.
+upstream/anthropic-skills/
+upstream/awesome-copilot/
