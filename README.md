@@ -167,19 +167,27 @@ ai-agent-skills/
 
 ### Installation Examples
 
-* **Install a single skill to AGY CLI:**
+* **Batch Install All Manifest Assets for AGY CLI:**
+  ```bash
+  ./install.sh agy
+  ```
+* **Batch Install Only Skills from Manifest for AGY CLI:**
+  ```bash
+  ./install.sh --skills agy
+  ```
+* **Batch Install Only MCP Servers from Manifest for AGY CLI:**
+  ```bash
+  ./install.sh --mcp agy
+  ```
+* **Install a Specific Single Skill on demand:**
   ```bash
   ./install.sh --skills devsecops-pipeline-audit agy
   ```
-* **Install an MCP server template to AGY CLI:**
+* **Install a Specific Single MCP Server on demand:**
   ```bash
   ./install.sh --mcp sqlite agy
   ```
-* **Preview batch installation from `manifest.yaml` for AGY and Copilot:**
-  ```bash
-  ./install.sh --dry-run agy copilot
-  ```
-* **Check current status across all configured CLIs:**
+* **Check Current Installation Status Across All Configured CLIs:**
   ```bash
   ./install.sh --status
   ```
@@ -244,7 +252,9 @@ mcp:
 
 To remove active manifest items from your CLI directories cleanly:
 ```bash
-./revert.sh agy             # Revert active manifest assets from AGY
+./revert.sh agy             # Revert all active manifest categories from AGY
+./revert.sh --skills agy    # Revert only manifest skills from AGY
+./revert.sh --mcp agy       # Revert only manifest MCP servers from AGY
 ./revert.sh --all          # Revert active manifest assets across all 6 CLIs
 ./revert.sh --dry-run agy  # Preview deletion steps without removing files
 ```

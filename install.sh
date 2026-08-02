@@ -276,29 +276,35 @@ parse_manifest_section() {
 
 # Display program usage
 show_help() {
-  echo -e "AI Agent Skills & Agent Profiles Distribution Installer"
+  echo -e "AI Agent Multi-Asset Distribution Installer"
   echo -e "Usage: $0 [options] [CLIs...]"
   echo -e ""
   echo -e "Options:"
-  echo -e "  -a, --all               Install skills & agents for all supported CLIs"
-  echo -e "  -f, --force             Overwrite existing assets at destinations without confirmation"
-  echo -e "  -d, --dry-run           Preview installation without copying files"
-  echo -e "  -l, --list              List supported CLIs and their installation status"
-  echo -e "  -s, --status            Show detailed installation status of configured CLIs"
-  echo -e "  --skills <name> [cli]   Install specific skill folder (e.g. --skills code-review agy)"
-  echo -e "  --agents <name> [cli]   Install specific agent folder (e.g. --agents copilot-profile claude)"
-  echo -e "  --plugins <name> [cli]  Install specific plugin folder"
-  echo -e "  --instructions <n> [cli]Install specific instructions folder"
-  echo -e "  --mcp <name> [cli]      Install specific MCP folder"
-  echo -e "  -h, --help              Show this help message"
+  echo -e "  -a, --all                   Install assets for all supported CLIs"
+  echo -e "  -f, --force                 Overwrite existing assets without confirmation"
+  echo -e "  -d, --dry-run               Preview installation steps without copying files"
+  echo -e "  -l, --list                  List supported CLIs and their installation status"
+  echo -e "  -s, --status                Show detailed configuration and installation status"
+  echo -e "  --skills [name] [cli]       Install all manifest skills, or a specific skill by name"
+  echo -e "  --agents [name] [cli]       Install all manifest agents, or a specific agent profile"
+  echo -e "  --plugins [name] [cli]      Install all manifest plugins, or a specific plugin"
+  echo -e "  --instructions [name] [cli] Install all manifest instructions, or a specific instruction set"
+  echo -e "  --mcp [name] [cli]          Install all manifest MCP configs, or a specific MCP server"
+  echo -e "  -h, --help                  Show this help message"
   echo -e ""
   echo -e "CLIs:"
-  echo -e "  claude           Claude Code (~/.claude/skills | ~/.claude/agents)"
-  echo -e "  copilot          GitHub Copilot (~/.copilot/skills | ~/.copilot/agents)"
-  echo -e "  agy              AGY CLI (~/.agents/skills | ~/.agents/agents)"
-  echo -e "  gemini           Gemini CLI (path prompt / custom)"
-  echo -e "  codex            Codex CLI (path prompt / custom)"
-  echo -e "  opencode         OpenCode (path prompt / custom)"
+  echo -e "  claude           Claude Code (~/.claude/skills | ~/.claude/agents | ~/.claude/mcp)"
+  echo -e "  copilot          GitHub Copilot (~/.copilot/skills | ~/.copilot/agents | ~/.copilot/mcp)"
+  echo -e "  agy              AGY CLI (~/.gemini/antigravity-cli/builtin/skills | ~/.agents/agents | ~/.agents/mcp)"
+  echo -e "  gemini           Gemini CLI (~/.gemini/skills | ~/.gemini/agents | ~/.gemini/mcp)"
+  echo -e "  codex            Codex CLI (~/.codex/skills | ~/.codex/agents | ~/.codex/mcp)"
+  echo -e "  opencode         OpenCode (~/.opencode/skills | ~/.opencode/agents | ~/.opencode/mcp)"
+  echo -e ""
+  echo -e "Examples:"
+  echo -e "  $0 agy copilot               # Install all manifest items for AGY and Copilot"
+  echo -e "  $0 --skills agy              # Install only manifest skills for AGY"
+  echo -e "  $0 --mcp agy                 # Install only manifest MCP servers for AGY"
+  echo -e "  $0 --skills code-review agy  # Install a specific single skill on demand"
   echo -e ""
   echo -e "If no CLI is provided, the script runs in interactive mode."
 }
@@ -619,6 +625,13 @@ install_single_asset() {
   done
 }
 
+is_cli_name() {
+  case "$1" in
+    claude|copilot|agy|gemini|codex|opencode) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Main execution flow
 ACTION="install"
 DRY_RUN="false"
@@ -626,6 +639,7 @@ FORCE="false"
 SELECTED_CLIS=""
 SINGLE_TYPE=""
 SINGLE_NAME=""
+FILTER_TYPES=()
 
 # Parse flags & parameters
 while [ "$#" -gt 0 ]; do
@@ -655,16 +669,22 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --skills|--agents|--plugins|--instructions|--mcp|--canvas|--hooks)
-      SINGLE_TYPE=$(echo "$1" | sed 's/^--//')
-      SINGLE_NAME="$2"
-      shift 2
-      if [ -n "$1" ] && [[ "$1" != -* ]]; then
-        case "$1" in
-          claude|copilot|agy|gemini|codex|opencode)
-            add_to_selected "$1"
-            shift
-            ;;
-        esac
+      category=$(echo "$1" | sed 's/^--//')
+      shift
+      if [ -n "$1" ] && [[ "$1" != -* ]] && ! is_cli_name "$1"; then
+        SINGLE_TYPE="$category"
+        SINGLE_NAME="$1"
+        shift
+        if [ -n "$1" ] && is_cli_name "$1"; then
+          add_to_selected "$1"
+          shift
+        fi
+      else
+        FILTER_TYPES+=("$category")
+        if [ -n "$1" ] && is_cli_name "$1"; then
+          add_to_selected "$1"
+          shift
+        fi
       fi
       ;;
     claude|copilot|agy|gemini|codex|opencode)
@@ -715,9 +735,17 @@ if [ -z "$SELECTED_CLIS" ]; then
   interactive_menu
 fi
 
-# Run installer for every selected CLI across all defined asset categories
+# Determine target asset types (filtered by flag or all manifest categories)
+target_types=()
+if [ "${#FILTER_TYPES[@]}" -gt 0 ]; then
+  target_types=("${FILTER_TYPES[@]}")
+else
+  target_types=("${ALL_ASSET_TYPES[@]}")
+fi
+
+# Run installer for every selected CLI across target asset categories
 for cli in $SELECTED_CLIS; do
-  for type in "${ALL_ASSET_TYPES[@]}"; do
+  for type in "${target_types[@]}"; do
     if parse_manifest_section "$type" >/dev/null 2>&1; then
       install_assets_for_cli "$cli" "$type" "$FORCE" "$DRY_RUN"
     fi

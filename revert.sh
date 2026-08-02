@@ -240,22 +240,33 @@ parse_manifest_section() {
 
 # Display program usage
 show_help() {
-  echo -e "AI Agent Skills & Agent Profiles Distribution Reverter"
+  echo -e "AI Agent Multi-Asset Distribution Reverter"
   echo -e "Usage: $0 [options] [CLIs...]"
   echo -e ""
   echo -e "Options:"
-  echo -e "  -a, --all        Revert skills & agents for all supported CLIs"
-  echo -e "  -f, --force      Revert skills & agents without asking for confirmation"
-  echo -e "  -d, --dry-run    Preview deletion steps without removing files"
-  echo -e "  -h, --help       Show this help message"
+  echo -e "  -a, --all                   Revert assets for all supported CLIs"
+  echo -e "  -f, --force                 Revert assets without asking for confirmation"
+  echo -e "  -d, --dry-run               Preview deletion steps without removing files"
+  echo -e "  --skills [cli]              Revert manifest skills only"
+  echo -e "  --agents [cli]              Revert manifest agents only"
+  echo -e "  --plugins [cli]             Revert manifest plugins only"
+  echo -e "  --instructions [cli]        Revert manifest instructions only"
+  echo -e "  --mcp [cli]                 Revert manifest MCP configurations only"
+  echo -e "  -h, --help                  Show this help message"
   echo -e ""
   echo -e "CLIs:"
-  echo -e "  claude           Claude Code (~/.claude/skills | ~/.claude/agents)"
-  echo -e "  copilot          GitHub Copilot (~/.copilot/skills | ~/.copilot/agents)"
-  echo -e "  agy              AGY CLI (~/.agents/skills | ~/.agents/agents)"
-  echo -e "  gemini           Gemini CLI"
-  echo -e "  codex            Codex CLI"
-  echo -e "  opencode         OpenCode"
+  echo -e "  claude           Claude Code (~/.claude/skills | ~/.claude/agents | ~/.claude/mcp)"
+  echo -e "  copilot          GitHub Copilot (~/.copilot/skills | ~/.copilot/agents | ~/.copilot/mcp)"
+  echo -e "  agy              AGY CLI (~/.gemini/antigravity-cli/builtin/skills | ~/.agents/agents | ~/.agents/mcp)"
+  echo -e "  gemini           Gemini CLI (~/.gemini/skills | ~/.gemini/agents | ~/.gemini/mcp)"
+  echo -e "  codex            Codex CLI (~/.codex/skills | ~/.codex/agents | ~/.codex/mcp)"
+  echo -e "  opencode         OpenCode (~/.opencode/skills | ~/.opencode/agents | ~/.opencode/mcp)"
+  echo -e ""
+  echo -e "Examples:"
+  echo -e "  $0 agy                      # Revert all manifest categories from AGY"
+  echo -e "  $0 --skills agy             # Revert only manifest skills from AGY"
+  echo -e "  $0 --mcp agy                # Revert only manifest MCP servers from AGY"
+  echo -e "  $0 --all                    # Revert all manifest assets across all 6 CLIs"
   echo -e ""
   echo -e "If no CLI is provided, the script runs in interactive mode."
 }
@@ -403,10 +414,18 @@ revert_assets_for_cli() {
   fi
 }
 
+is_cli_name() {
+  case "$1" in
+    claude|copilot|agy|gemini|codex|opencode) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Main execution flow
 DRY_RUN="false"
 FORCE="false"
 SELECTED_CLIS=""
+FILTER_TYPES=()
 
 # Parse flags & parameters
 while [ "$#" -gt 0 ]; do
@@ -427,6 +446,15 @@ while [ "$#" -gt 0 ]; do
       SELECTED_CLIS="claude copilot agy gemini codex opencode"
       shift
       ;;
+    --skills|--agents|--plugins|--instructions|--mcp|--canvas|--hooks)
+      category=$(echo "$1" | sed 's/^--//')
+      shift
+      FILTER_TYPES+=("$category")
+      if [ -n "$1" ] && is_cli_name "$1"; then
+        add_to_selected "$1"
+        shift
+      fi
+      ;;
     claude|copilot|agy|gemini|codex|opencode)
       add_to_selected "$1"
       shift
@@ -439,11 +467,23 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+if [ -z "$SELECTED_CLIS" ]; then
+  interactive_menu
+fi
+
 ALL_ASSET_TYPES=("skills" "agents" "plugins" "instructions" "mcp" "canvas" "hooks")
 
-# Run reverter for every selected CLI across all defined asset categories
+# Determine target asset types (filtered by flag or all manifest categories)
+target_types=()
+if [ "${#FILTER_TYPES[@]}" -gt 0 ]; then
+  target_types=("${FILTER_TYPES[@]}")
+else
+  target_types=("${ALL_ASSET_TYPES[@]}")
+fi
+
+# Run reverter for every selected CLI across target asset categories
 for cli in $SELECTED_CLIS; do
-  for type in "${ALL_ASSET_TYPES[@]}"; do
+  for type in "${target_types[@]}"; do
     if parse_manifest_section "$type" >/dev/null 2>&1; then
       revert_assets_for_cli "$cli" "$type" "$FORCE" "$DRY_RUN"
     fi
