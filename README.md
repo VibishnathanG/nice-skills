@@ -33,6 +33,24 @@ chmod +x install.sh
 
 ---
 
+## 🗺️ Multi-CLI Configuration & Path Reference
+
+Here is the complete reference matrix for asset installation paths, native configuration files, and server registration mechanisms across all 6 supported AI coding CLIs:
+
+| CLI Tool | MCP Servers Configuration (`mcpServers`) | Skills Directory (`SKILL.md`) | Agents Directory (`.agent.md`) | Instructions Directory (`.instructions.md`) | Native Config & Index Files |
+|---|---|---|---|---|---|
+| **Claude Code** (`claude`) | `~/.claude/mcp.json`<br>`~/.claude/claude_desktop_config.json`<br>`~/.config/Claude/claude_desktop_config.json` | `~/.claude/skills/<skill_name>/` | `~/.claude/agents/` | `~/.claude/agents/` | `~/.claude/settings.json` |
+| **GitHub Copilot** (`copilot`) | `~/.copilot/mcp.json`<br>`~/.config/Code/User/mcp.json` (VS Code)<br>`~/.config/Cursor/User/mcp.json` (Cursor) | `~/.copilot/skills/<skill_name>/` | `~/.copilot/agents/` | `~/.copilot/agents/` | `~/.config/Code/User/settings.json`<br>`~/.copilot/config.json` |
+| **AGY / Antigravity CLI** (`agy`) | `~/.gemini/config/mcp_config.json`<br>`~/.gemini/antigravity-cli/mcp.json`<br>`~/.gemini/antigravity-cli/settings.json` | `~/.gemini/antigravity-cli/skills/<skill_name>/`<br>`~/.gemini/skills/<skill_name>/` | `~/.agents/agents/` | `~/.agents/agents/` | `~/.gemini/antigravity-cli/skills.json`<br>`~/.gemini/antigravity-cli/settings.json` |
+| **Gemini CLI** (`gemini`) | `~/.gemini/config/mcp_config.json`<br>`~/.gemini/mcp.json` | `~/.gemini/skills/<skill_name>/` | `~/.gemini/agents/` | `~/.gemini/agents/` | `~/.gemini/settings.json` |
+| **Codex CLI** (`codex`) | `~/.codex/mcp_config.json`<br>`~/.codex/mcp.json` | `~/.codex/skills/<skill_name>/` | `~/.codex/agents/` | `~/.codex/agents/` | `~/.codex/config.json` |
+| **OpenCode** (`opencode`) | `~/.opencode/mcp_config.json`<br>`~/.opencode/mcp.json` | `~/.opencode/skills/<skill_name>/` | `~/.opencode/agents/` | `~/.opencode/agents/` | `~/.opencode/opencode.json` |
+
+> [!TIP]
+> Running `./install.sh [cli]` automatically deploys skills, agents, and instructions **and dynamically registers MCP servers inside the native configuration files listed above**. Running `./revert.sh [cli]` removes installed files and deregisters MCP servers from all configuration files.
+
+---
+
 ## 🤖 How Each CLI Uses Assets (Auto-Picked vs Explicit)
 
 | CLI Tool | Asset Type | Triggering Mechanism | How It Works |

@@ -95,13 +95,7 @@ get_cli_skills_path() {
     case "$cli" in
       claude) echo "~/.claude/skills" ;;
       copilot) echo "~/.copilot/skills" ;;
-      agy)
-        if [ -d "$HOME/.gemini/antigravity-cli/builtin/skills" ]; then
-          echo "~/.gemini/antigravity-cli/builtin/skills"
-        else
-          echo "~/.agents/skills"
-        fi
-        ;;
+      agy) echo "~/.gemini/antigravity-cli/skills" ;;
       gemini) echo "~/.gemini/skills" ;;
       codex) echo "~/.codex/skills" ;;
       opencode) echo "~/.opencode/skills" ;;
@@ -324,24 +318,87 @@ add_to_selected() {
   esac
 }
 
-# Revert assets for a specific CLI and asset type (skills or agents)
+unregister_mcp_server() {
+  local cli="$1"
+  local item="$2"
+  local dry_run="$3"
+
+  if [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+
+  python3 -c "
+import json, os
+
+item = '$item'
+server_name = os.path.splitext(os.path.basename(item))[0]
+cli = '$cli'
+
+target_configs = []
+if cli == 'agy':
+    target_configs = [
+        '~/.gemini/config/mcp_config.json',
+        '~/.gemini/antigravity-cli/mcp.json',
+        '~/.gemini/antigravity-cli/settings.json'
+    ]
+elif cli == 'claude':
+    target_configs = [
+        '~/.claude/mcp.json',
+        '~/.claude/claude_desktop_config.json',
+        '~/.config/Claude/claude_desktop_config.json'
+    ]
+elif cli == 'copilot':
+    target_configs = [
+        '~/.copilot/mcp.json',
+        '~/.config/Code/User/mcp.json',
+        '~/.config/Cursor/User/mcp.json'
+    ]
+elif cli == 'gemini':
+    target_configs = [
+        '~/.gemini/config/mcp_config.json',
+        '~/.gemini/mcp.json'
+    ]
+elif cli == 'codex':
+    target_configs = [
+        '~/.codex/mcp_config.json',
+        '~/.codex/mcp.json'
+    ]
+elif cli == 'opencode':
+    target_configs = [
+        '~/.opencode/mcp_config.json',
+        '~/.opencode/mcp.json'
+    ]
+
+for cfg in target_configs:
+    cfg_path = os.path.expanduser(cfg)
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, 'r') as f:
+                data = json.load(f)
+            if 'mcpServers' in data and isinstance(data['mcpServers'], dict):
+                if server_name in data['mcpServers']:
+                    del data['mcpServers'][server_name]
+                    with open(cfg_path, 'w') as f:
+                        json.dump(data, f, indent=2)
+        except Exception:
+            pass
+" 2>/dev/null || true
+}
+
+# Run reverter for a specific CLI and asset type (e.g., skills or agents)
 revert_assets_for_cli() {
   local cli="$1"
-  local type="$2" # "skills" or "agents"
+  local type="$2"
   local force="$3"
   local dry_run="$4"
 
   local name
   name=$(get_cli_name "$cli")
   local dest_path
-  dest_path=$(get_cli_asset_path "$cli" "$type")
+  dest_path=$(resolve_and_verify_path "$cli" "$type")
+
   local expanded_dest
   expanded_dest=$(expand_path "$dest_path")
-
-  if [ -z "$expanded_dest" ]; then
-    echo -e "${YELLOW}Path for $name $type is not configured. Skipping.${NC}"
-    return 0
-  fi
 
   if [ ! -d "$expanded_dest" ]; then
     echo -e "${YELLOW}Destination directory for $name $type does not exist ($dest_path). Nothing to revert.${NC}"
@@ -365,7 +422,12 @@ revert_assets_for_cli() {
   local reverted_count=0
 
   for item in $manifest_items; do
+    local base_name
+    base_name=$(basename "$item")
     local dest_dir="$expanded_dest/$item"
+    if [ "$type" = "skills" ] || [ "$type" = "mcp" ]; then
+      dest_dir="$expanded_dest/$base_name"
+    fi
 
     if [ -e "$dest_dir" ]; then
       local do_delete="false"
@@ -390,6 +452,12 @@ revert_assets_for_cli() {
         else
           rm -rf "$dest_dir"
           echo -e "${RED}Removed '$dest_dir'${NC}"
+          if [ "$type" = "mcp" ]; then
+            unregister_mcp_server "$cli" "$item" "$dry_run"
+          fi
+          if [ "$type" = "skills" ] && [ "$cli" = "agy" ]; then
+            rm -rf "$HOME/.gemini/skills/$base_name" 2>/dev/null || true
+          fi
           reverted_count=$((reverted_count + 1))
         fi
       else

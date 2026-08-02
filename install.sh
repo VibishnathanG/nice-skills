@@ -99,13 +99,7 @@ get_cli_skills_path() {
     case "$cli" in
       claude) echo "~/.claude/skills" ;;
       copilot) echo "~/.copilot/skills" ;;
-      agy)
-        if [ -d "$HOME/.gemini/antigravity-cli/builtin/skills" ]; then
-          echo "~/.gemini/antigravity-cli/builtin/skills"
-        else
-          echo "~/.agents/skills"
-        fi
-        ;;
+      agy) echo "~/.gemini/antigravity-cli/skills" ;;
       gemini) echo "~/.gemini/skills" ;;
       codex) echo "~/.codex/skills" ;;
       opencode) echo "~/.opencode/skills" ;;
@@ -447,7 +441,110 @@ add_to_selected() {
   esac
 }
 
-# Run copying process for a CLI and asset type (skills or agents) via manifest.yaml
+register_mcp_server() {
+  local cli="$1"
+  local src_file="$2"
+  local dry_run="$3"
+
+  if [ ! -f "$src_file" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+
+  python3 -c "
+import json, os, sys
+
+src_file = '$src_file'
+cli = '$cli'
+
+try:
+    with open(src_file, 'r') as f:
+        content = json.load(f)
+except Exception:
+    sys.exit(0)
+
+server_name = content.get('name') or os.path.splitext(os.path.basename(src_file))[0]
+command = content.get('command')
+args = content.get('args', [])
+
+if not command:
+    sys.exit(0)
+
+server_def = {'command': command, 'args': args}
+
+target_configs = []
+if cli == 'agy':
+    target_configs = [
+        '~/.gemini/config/mcp_config.json',
+        '~/.gemini/antigravity-cli/mcp.json',
+        '~/.gemini/antigravity-cli/settings.json'
+    ]
+elif cli == 'claude':
+    target_configs = [
+        '~/.claude/mcp.json',
+        '~/.claude/claude_desktop_config.json',
+        '~/.config/Claude/claude_desktop_config.json'
+    ]
+elif cli == 'copilot':
+    target_configs = [
+        '~/.copilot/mcp.json',
+        '~/.config/Code/User/mcp.json',
+        '~/.config/Cursor/User/mcp.json'
+    ]
+elif cli == 'gemini':
+    target_configs = [
+        '~/.gemini/config/mcp_config.json',
+        '~/.gemini/mcp.json'
+    ]
+elif cli == 'codex':
+    target_configs = [
+        '~/.codex/mcp_config.json',
+        '~/.codex/mcp.json'
+    ]
+elif cli == 'opencode':
+    target_configs = [
+        '~/.opencode/mcp_config.json',
+        '~/.opencode/mcp.json'
+    ]
+
+for cfg in target_configs:
+    cfg_path = os.path.expanduser(cfg)
+    os.makedirs(os.path.dirname(cfg_path), exist_ok=True)
+    data = {}
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, 'r') as f:
+                data = json.load(f)
+        except Exception:
+            data = {}
+    if 'mcpServers' not in data or not isinstance(data['mcpServers'], dict):
+        data['mcpServers'] = {}
+    data['mcpServers'][server_name] = server_def
+    with open(cfg_path, 'w') as f:
+        json.dump(data, f, indent=2)
+" 2>/dev/null || true
+}
+
+update_agy_skills_json() {
+  local dry_run="$1"
+  if [ "$dry_run" = "true" ]; then return 0; fi
+  python3 -c "
+import json, os
+skills_json = os.path.expanduser('~/.gemini/antigravity-cli/skills.json')
+os.makedirs(os.path.dirname(skills_json), exist_ok=True)
+data = {
+    'entries': [
+        {'path': os.path.expanduser('~/.gemini/antigravity-cli/skills')},
+        {'path': os.path.expanduser('~/.gemini/antigravity-cli/builtin/skills')},
+        {'path': os.path.expanduser('~/.gemini/skills')},
+        {'path': os.path.expanduser('~/.agents/skills')}
+    ]
+}
+with open(skills_json, 'w') as f:
+    json.dump(data, f, indent=2)
+" 2>/dev/null || true
+}
+
+# Run installer for a specific CLI across a defined asset type (e.g. skills or agents)
 install_assets_for_cli() {
   local cli="$1"
   local type="$2" # "skills" or "agents"
@@ -479,12 +576,18 @@ install_assets_for_cli() {
 
   for item in $manifest_items; do
     local src_dir="$type/$item"
+    local base_name
+    base_name=$(basename "$item")
+
     local dest_dir="$expanded_dest/$item"
+    if [ "$type" = "skills" ] || [ "$type" = "mcp" ]; then
+      dest_dir="$expanded_dest/$base_name"
+    fi
 
     # If direct path does not exist, try searching subfolders under $type/
     if [ ! -e "$src_dir" ]; then
       local alt_src
-      alt_src=$(find "$type" -maxdepth 3 \( -type d -o -type f \) -name "$(basename "$item")" 2>/dev/null | head -n 1)
+      alt_src=$(find "$type" -maxdepth 3 \( -type d -o -type f \) -name "$base_name" 2>/dev/null | head -n 1)
       if [ -n "$alt_src" ] && [ -e "$alt_src" ]; then
         src_dir="$alt_src"
       else
@@ -535,12 +638,26 @@ install_assets_for_cli() {
         installed_count=$((installed_count + 1))
       fi
     fi
+
+    # Post-copy registrations
+    if [ "$dry_run" != "true" ]; then
+      if [ "$type" = "mcp" ]; then
+        register_mcp_server "$cli" "$src_dir" "$dry_run"
+      fi
+      if [ "$type" = "skills" ] && [ "$cli" = "agy" ]; then
+        mkdir -p "$HOME/.gemini/skills/$base_name" 2>/dev/null || true
+        cp -R "$src_dir"/* "$HOME/.gemini/skills/$base_name/" 2>/dev/null || true
+      fi
+    fi
   done
 
-  # Save timestamp file
+  # Save timestamp file & update skills.json
   if [ "$dry_run" != "true" ] && [ "$installed_count" -gt 0 ]; then
     mkdir -p "$expanded_dest"
     date +"%Y-%m-%d %H:%M:%S" > "$expanded_dest/.last_installed"
+    if [ "$type" = "skills" ] && [ "$cli" = "agy" ]; then
+      update_agy_skills_json "$dry_run"
+    fi
   fi
 
   if [ "$dry_run" = "true" ]; then
@@ -620,6 +737,18 @@ install_single_asset() {
         mkdir -p "$(dirname "$dest_dir")"
         cp -R "$src_dir" "$dest_dir"
         echo -e "${GREEN}Installed '$dest_dir'${NC}"
+      fi
+    fi
+
+    # Post-copy registrations
+    if [ "$dry_run" != "true" ]; then
+      if [ "$type" = "mcp" ]; then
+        register_mcp_server "$cli" "$src_dir" "$dry_run"
+      fi
+      if [ "$type" = "skills" ] && [ "$cli" = "agy" ]; then
+        mkdir -p "$HOME/.gemini/skills/$base_name" 2>/dev/null || true
+        cp -R "$src_dir"/* "$HOME/.gemini/skills/$base_name/" 2>/dev/null || true
+        update_agy_skills_json "$dry_run"
       fi
     fi
   done
