@@ -11,8 +11,7 @@ Thumbs.db
 # Log files
 *.log
 
-# Keep upstream folder structure, but ignore files inside the cloned repositories if you want a clean git status,
-# or we can allow the upstream repositories to remain uncommitted.
-# Let's ignore the cloned subdirectories under upstream to keep our repository lightweight.
-upstream/anthropic-skills/
-upstream/awesome-copilot/
+# Ignore all cloned subdirectories under upstream to keep repository clean and avoid embedded git repo warnings
+upstream/*
+!upstream/.gitkeep
+

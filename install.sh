@@ -3,7 +3,7 @@
 # install.sh - Personal distribution installer for AI Agent Skills & Agent Profiles
 #
 # Clones and installs curated skill folders and agent profiles to various CLI directories.
-# Supports interactive mode, CLI flags, dry-runs, and status reporting.
+# Supports interactive mode, CLI flags, targeted item installation, dry-runs, and status reporting.
 
 # Exit immediately if a command exits with a non-zero status
 set -e
@@ -99,7 +99,16 @@ get_cli_skills_path() {
     case "$cli" in
       claude) echo "~/.claude/skills" ;;
       copilot) echo "~/.copilot/skills" ;;
-      agy) echo "~/.agents/skills" ;;
+      agy)
+        if [ -d "$HOME/.gemini/antigravity-cli/builtin/skills" ]; then
+          echo "~/.gemini/antigravity-cli/builtin/skills"
+        else
+          echo "~/.agents/skills"
+        fi
+        ;;
+      gemini) echo "~/.gemini/skills" ;;
+      codex) echo "~/.codex/skills" ;;
+      opencode) echo "~/.opencode/skills" ;;
       *) echo "" ;;
     esac
   fi
@@ -126,8 +135,39 @@ get_cli_agents_path() {
       claude) echo "~/.claude/agents" ;;
       copilot) echo "~/.copilot/agents" ;;
       agy) echo "~/.agents/agents" ;;
+      gemini) echo "~/.gemini/agents" ;;
+      codex) echo "~/.codex/agents" ;;
+      opencode) echo "~/.opencode/agents" ;;
       *) echo "" ;;
     esac
+  fi
+}
+
+# Resolve target path for general asset types (skills, agents, plugins, instructions, mcp, canvas, hooks)
+get_cli_asset_path() {
+  local cli="$1"
+  local type="$2"
+  if [ "$type" = "skills" ]; then
+    get_cli_skills_path "$cli"
+  elif [ "$type" = "agents" ] || [ "$type" = "instructions" ]; then
+    get_cli_agents_path "$cli"
+  else
+    local var_name
+    var_name=$(echo "$cli" | tr '[:lower:]' '[:upper:]' | sed 's/-/_/g')_$(echo "$type" | tr '[:lower:]' '[:upper:]')_PATH
+    local val="${!var_name}"
+    if [ -n "$val" ]; then
+      echo "$val"
+    else
+      case "$cli" in
+        claude) echo "~/.claude/$type" ;;
+        copilot) echo "~/.copilot/$type" ;;
+        agy) echo "~/.agents/$type" ;;
+        gemini) echo "~/.gemini/$type" ;;
+        codex) echo "~/.codex/$type" ;;
+        opencode) echo "~/.opencode/$type" ;;
+        *) echo "" ;;
+      esac
+    fi
   fi
 }
 
@@ -173,14 +213,10 @@ check_cli_installed() {
 # Prompts for paths when they are unknown, and offers to save them to the config file
 resolve_and_verify_path() {
   local cli="$1"
-  local type="$2" # "skills" or "agents"
+  local type="$2" # "skills", "agents", etc.
   local path
   
-  if [ "$type" = "skills" ]; then
-    path=$(get_cli_skills_path "$cli")
-  else
-    path=$(get_cli_agents_path "$cli")
-  fi
+  path=$(get_cli_asset_path "$cli" "$type")
 
   # If path is unknown, prompt the user interactively
   if [ -z "$path" ] || [ "$path" = "UNKNOWN" ]; then
@@ -244,12 +280,17 @@ show_help() {
   echo -e "Usage: $0 [options] [CLIs...]"
   echo -e ""
   echo -e "Options:"
-  echo -e "  -a, --all        Install skills & agents for all supported CLIs"
-  echo -e "  -f, --force      Overwrite existing assets at destinations without confirmation"
-  echo -e "  -d, --dry-run    Preview installation without copying files"
-  echo -e "  -l, --list       List supported CLIs and their installation status"
-  echo -e "  -s, --status     Show detailed installation status of configured CLIs"
-  echo -e "  -h, --help       Show this help message"
+  echo -e "  -a, --all               Install skills & agents for all supported CLIs"
+  echo -e "  -f, --force             Overwrite existing assets at destinations without confirmation"
+  echo -e "  -d, --dry-run           Preview installation without copying files"
+  echo -e "  -l, --list              List supported CLIs and their installation status"
+  echo -e "  -s, --status            Show detailed installation status of configured CLIs"
+  echo -e "  --skills <name> [cli]   Install specific skill folder (e.g. --skills code-review agy)"
+  echo -e "  --agents <name> [cli]   Install specific agent folder (e.g. --agents copilot-profile claude)"
+  echo -e "  --plugins <name> [cli]  Install specific plugin folder"
+  echo -e "  --instructions <n> [cli]Install specific instructions folder"
+  echo -e "  --mcp <name> [cli]      Install specific MCP folder"
+  echo -e "  -h, --help              Show this help message"
   echo -e ""
   echo -e "CLIs:"
   echo -e "  claude           Claude Code (~/.claude/skills | ~/.claude/agents)"
@@ -400,7 +441,7 @@ add_to_selected() {
   esac
 }
 
-# Run copying process for a CLI and asset type (skills or agents)
+# Run copying process for a CLI and asset type (skills or agents) via manifest.yaml
 install_assets_for_cli() {
   local cli="$1"
   local type="$2" # "skills" or "agents"
@@ -434,9 +475,16 @@ install_assets_for_cli() {
     local src_dir="$type/$item"
     local dest_dir="$expanded_dest/$item"
 
-    if [ ! -d "$src_dir" ]; then
-      echo -e "${YELLOW}Warning: Source directory '$src_dir' does not exist. Skipping.${NC}"
-      continue
+    # If direct path does not exist, try searching subfolders under $type/
+    if [ ! -e "$src_dir" ]; then
+      local alt_src
+      alt_src=$(find "$type" -maxdepth 3 \( -type d -o -type f \) -name "$(basename "$item")" 2>/dev/null | head -n 1)
+      if [ -n "$alt_src" ] && [ -e "$alt_src" ]; then
+        src_dir="$alt_src"
+      else
+        echo -e "${YELLOW}Warning: Source path '$type/$item' does not exist. Skipping.${NC}"
+        continue
+      fi
     fi
 
     local overwrite="false"
@@ -496,11 +544,88 @@ install_assets_for_cli() {
   fi
 }
 
+# Install a specific single item directly (e.g., --skills <name> <cli>)
+install_single_asset() {
+  local type="$1"
+  local item_name="$2"
+  local force="$3"
+  local dry_run="$4"
+
+  # Find source path
+  local src_dir=""
+  if [ -e "$type/$item_name" ]; then
+    src_dir="$type/$item_name"
+  else
+    src_dir=$(find "$type" -maxdepth 3 \( -type d -o -type f \) \( -name "$item_name" -o -name "${item_name}.json" -o -name "${item_name}.agent.md" -o -name "${item_name}.md" \) 2>/dev/null | head -n 1)
+  fi
+
+  if [ -z "$src_dir" ] || [ ! -e "$src_dir" ]; then
+    echo -e "${RED}Error: Could not find $type named '$item_name' under './$type/'.${NC}" >&2
+    exit 1
+  fi
+
+  local base_name
+  base_name=$(basename "$src_dir")
+
+  if [ -z "$SELECTED_CLIS" ]; then
+    interactive_menu
+  fi
+
+  for cli in $SELECTED_CLIS; do
+    local name
+    name=$(get_cli_name "$cli")
+    local dest_path
+    dest_path=$(resolve_and_verify_path "$cli" "$type")
+    local expanded_dest
+    expanded_dest=$(expand_path "$dest_path")
+    local dest_dir="$expanded_dest/$base_name"
+
+    echo -e "\n${BLUE}Installing $type '$base_name' for $name into $dest_path...${NC}"
+
+    local overwrite="false"
+    if [ -e "$dest_dir" ]; then
+      if [ "$force" = "true" ]; then
+        overwrite="true"
+      else
+        echo -e "${YELLOW}$type '$base_name' already exists at '$dest_dir'.${NC}"
+        read -p "Overwrite? [y/N/a/q]: " overwrite_choice
+        case "$overwrite_choice" in
+          [yY]*) overwrite="true" ;;
+          [aA]*) FORCE="true"; overwrite="true" ;;
+          [qQ]*) echo -e "${RED}Installation aborted by user.${NC}"; exit 1 ;;
+          *) overwrite="false" ;;
+        esac
+      fi
+
+      if [ "$overwrite" = "true" ]; then
+        if [ "$dry_run" = "true" ]; then
+          echo -e "${BLUE}[Dry Run] Would overwrite '$dest_dir' with '$src_dir'${NC}"
+        else
+          rm -rf "$dest_dir"
+          mkdir -p "$(dirname "$dest_dir")"
+          cp -R "$src_dir" "$dest_dir"
+          echo -e "${GREEN}Overwrote '$dest_dir'${NC}"
+        fi
+      fi
+    else
+      if [ "$dry_run" = "true" ]; then
+        echo -e "${BLUE}[Dry Run] Would install '$src_dir' to '$dest_dir'${NC}"
+      else
+        mkdir -p "$(dirname "$dest_dir")"
+        cp -R "$src_dir" "$dest_dir"
+        echo -e "${GREEN}Installed '$dest_dir'${NC}"
+      fi
+    fi
+  done
+}
+
 # Main execution flow
 ACTION="install"
 DRY_RUN="false"
 FORCE="false"
 SELECTED_CLIS=""
+SINGLE_TYPE=""
+SINGLE_NAME=""
 
 # Parse flags & parameters
 while [ "$#" -gt 0 ]; do
@@ -528,6 +653,19 @@ while [ "$#" -gt 0 ]; do
     -a|--all)
       SELECTED_CLIS="claude copilot agy gemini codex opencode"
       shift
+      ;;
+    --skills|--agents|--plugins|--instructions|--mcp|--canvas|--hooks)
+      SINGLE_TYPE=$(echo "$1" | sed 's/^--//')
+      SINGLE_NAME="$2"
+      shift 2
+      if [ -n "$1" ] && [[ "$1" != -* ]]; then
+        case "$1" in
+          claude|copilot|agy|gemini|codex|opencode)
+            add_to_selected "$1"
+            shift
+            ;;
+        esac
+      fi
       ;;
     claude|copilot|agy|gemini|codex|opencode)
       add_to_selected "$1"
@@ -557,15 +695,33 @@ if [ "$ACTION" = "status" ]; then
   exit 0
 fi
 
-# Default Action: Install
+ALL_ASSET_TYPES=("skills" "agents" "plugins" "instructions" "mcp" "canvas" "hooks")
+
+# Check if upstream/ directory is empty or missing
+if [ "$DRY_RUN" != "true" ] && { [ ! -d "./upstream" ] || [ -z "$(ls -A ./upstream 2>/dev/null)" ]; }; then
+  echo -e "${YELLOW}[INFO] Upstream assets not found. Running ./update.sh first...${NC}\n"
+  ./update.sh
+fi
+
+# Single Item Installation Mode
+if [ -n "$SINGLE_TYPE" ] && [ -n "$SINGLE_NAME" ]; then
+  install_single_asset "$SINGLE_TYPE" "$SINGLE_NAME" "$FORCE" "$DRY_RUN"
+  echo -e "\n${GREEN}Done!${NC}"
+  exit 0
+fi
+
+# Default Action: Install all manifest items
 if [ -z "$SELECTED_CLIS" ]; then
   interactive_menu
 fi
 
-# Run installer for every selected CLI (both skills and agents)
+# Run installer for every selected CLI across all defined asset categories
 for cli in $SELECTED_CLIS; do
-  install_assets_for_cli "$cli" "skills" "$FORCE" "$DRY_RUN"
-  install_assets_for_cli "$cli" "agents" "$FORCE" "$DRY_RUN"
+  for type in "${ALL_ASSET_TYPES[@]}"; do
+    if parse_manifest_section "$type" >/dev/null 2>&1; then
+      install_assets_for_cli "$cli" "$type" "$FORCE" "$DRY_RUN"
+    fi
+  done
 done
 
 echo -e "\n${GREEN}Done!${NC}"

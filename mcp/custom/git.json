@@ -1,0 +1,10 @@
+{
+  "name": "git",
+  "description": "Free open-source Git repository inspection & diff MCP server",
+  "command": "uvx",
+  "args": [
+    "mcp-server-git",
+    "--repository",
+    "."
+  ]
+}

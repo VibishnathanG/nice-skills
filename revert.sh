@@ -95,7 +95,16 @@ get_cli_skills_path() {
     case "$cli" in
       claude) echo "~/.claude/skills" ;;
       copilot) echo "~/.copilot/skills" ;;
-      agy) echo "~/.agents/skills" ;;
+      agy)
+        if [ -d "$HOME/.gemini/antigravity-cli/builtin/skills" ]; then
+          echo "~/.gemini/antigravity-cli/builtin/skills"
+        else
+          echo "~/.agents/skills"
+        fi
+        ;;
+      gemini) echo "~/.gemini/skills" ;;
+      codex) echo "~/.codex/skills" ;;
+      opencode) echo "~/.opencode/skills" ;;
       *) echo "" ;;
     esac
   fi
@@ -122,8 +131,39 @@ get_cli_agents_path() {
       claude) echo "~/.claude/agents" ;;
       copilot) echo "~/.copilot/agents" ;;
       agy) echo "~/.agents/agents" ;;
+      gemini) echo "~/.gemini/agents" ;;
+      codex) echo "~/.codex/agents" ;;
+      opencode) echo "~/.opencode/agents" ;;
       *) echo "" ;;
     esac
+  fi
+}
+
+# Resolve target path for general asset types (skills, agents, plugins, instructions, mcp, canvas, hooks)
+get_cli_asset_path() {
+  local cli="$1"
+  local type="$2"
+  if [ "$type" = "skills" ]; then
+    get_cli_skills_path "$cli"
+  elif [ "$type" = "agents" ] || [ "$type" = "instructions" ]; then
+    get_cli_agents_path "$cli"
+  else
+    local var_name
+    var_name=$(echo "$cli" | tr '[:lower:]' '[:upper:]' | sed 's/-/_/g')_$(echo "$type" | tr '[:lower:]' '[:upper:]')_PATH
+    local val="${!var_name}"
+    if [ -n "$val" ]; then
+      echo "$val"
+    else
+      case "$cli" in
+        claude) echo "~/.claude/$type" ;;
+        copilot) echo "~/.copilot/$type" ;;
+        agy) echo "~/.agents/$type" ;;
+        gemini) echo "~/.gemini/$type" ;;
+        codex) echo "~/.codex/$type" ;;
+        opencode) echo "~/.opencode/$type" ;;
+        *) echo "" ;;
+      esac
+    fi
   fi
 }
 
@@ -132,6 +172,51 @@ expand_path() {
   local p="$1"
   p=$(echo "$p" | sed "s|^~|$HOME|")
   echo "$p"
+}
+
+# Prompts for paths when they are unknown, and offers to save them to the config file
+resolve_and_verify_path() {
+  local cli="$1"
+  local type="$2" # "skills", "agents", etc.
+  local path
+  
+  path=$(get_cli_asset_path "$cli" "$type")
+
+  # If path is unknown, prompt the user interactively
+  if [ -z "$path" ] || [ "$path" = "UNKNOWN" ]; then
+    if [ ! -t 0 ]; then
+      echo -e "${RED}Error: Path for $(get_cli_name "$cli") $type is unknown and stdin is not a TTY. Cannot prompt.${NC}" >&2
+      exit 1
+    fi
+
+    echo -e "${YELLOW}Path for $(get_cli_name "$cli") $type is unknown.${NC}"
+    while [ -z "$path" ] || [ "$path" = "UNKNOWN" ]; do
+      read -p "Please enter the $type installation directory for $(get_cli_name "$cli"): " path
+      if [ -z "$path" ]; then
+        echo -e "${RED}Path cannot be empty. Please enter a valid path.${NC}"
+      fi
+    done
+
+    # Offer to save the path to the config file
+    echo -e "Would you like to save this path to your config file ($CONFIG_FILE)?"
+    read -p "[y/N]: " save_choice
+    case "$save_choice" in
+      [yY]*)
+        touch "$CONFIG_FILE"
+        local var_name
+        var_name=$(echo "$cli" | tr '[:lower:]' '[:upper:]' | sed 's/-/_/g')_$(echo "$type" | tr '[:lower:]' '[:upper:]')_PATH
+        # Filter existing var mapping to prevent duplicates
+        grep -v "^export $var_name=" "$CONFIG_FILE" > "$CONFIG_FILE.tmp" 2>/dev/null || true
+        echo "export $var_name=\"$path\"" >> "$CONFIG_FILE.tmp"
+        mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
+        echo -e "${GREEN}Saved $var_name to $CONFIG_FILE${NC}"
+        # Set in current context
+        eval "$var_name=\"$path\""
+        ;;
+    esac
+  fi
+
+  echo "$path"
 }
 
 # Parses a specific section (e.g. skills or agents) out of manifest.yaml ignoring comments
@@ -238,11 +323,7 @@ revert_assets_for_cli() {
   local name
   name=$(get_cli_name "$cli")
   local dest_path
-  if [ "$type" = "skills" ]; then
-    dest_path=$(get_cli_skills_path "$cli")
-  else
-    dest_path=$(get_cli_agents_path "$cli")
-  fi
+  dest_path=$(get_cli_asset_path "$cli" "$type")
   local expanded_dest
   expanded_dest=$(expand_path "$dest_path")
 
@@ -358,14 +439,15 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-if [ -z "$SELECTED_CLIS" ]; then
-  interactive_menu
-fi
+ALL_ASSET_TYPES=("skills" "agents" "plugins" "instructions" "mcp" "canvas" "hooks")
 
-# Run reverter for every selected CLI (both skills and agents)
+# Run reverter for every selected CLI across all defined asset categories
 for cli in $SELECTED_CLIS; do
-  revert_assets_for_cli "$cli" "skills" "$FORCE" "$DRY_RUN"
-  revert_assets_for_cli "$cli" "agents" "$FORCE" "$DRY_RUN"
+  for type in "${ALL_ASSET_TYPES[@]}"; do
+    if parse_manifest_section "$type" >/dev/null 2>&1; then
+      revert_assets_for_cli "$cli" "$type" "$FORCE" "$DRY_RUN"
+    fi
+  done
 done
 
 echo -e "\n${GREEN}Revert process completed!${NC}"

@@ -48,3 +48,15 @@ export CODEX_AGENTS_PATH="~/.codex/agents"
 
 # OpenCode agent instructions directory (Default: unknown - must configure here or interactively)
 export OPENCODE_AGENTS_PATH="~/.opencode/agents"
+
+# ==========================================
+# 3. Upstream Repositories
+# ==========================================
+# List of Git repositories to pull and discover skills/agents/plugins/instructions/mcp from
+UPSTREAM_REPOS=(
+  "https://github.com/anthropics/skills"
+  "https://github.com/github/awesome-copilot.git"
+  "https://github.com/modelcontextprotocol/servers.git"
+)
+
+

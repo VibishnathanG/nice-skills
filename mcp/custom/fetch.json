@@ -1,0 +1,8 @@
+{
+  "name": "fetch",
+  "description": "Free open-source Web fetching & Markdown conversion MCP server",
+  "command": "uvx",
+  "args": [
+    "mcp-server-fetch"
+  ]
+}

@@ -1,8 +1,41 @@
-# AI Agent Skills & Agent Profiles Distribution
+# AI Agent Skills & Multi-Asset Distribution Manager
 
-A curated, personal distribution repository for managing and installing **AI Agent Skills** (`SKILL.md` compatible) and **Agent Instructions/Profiles** (`instructions.md` compatible) across multiple AI coding CLIs. 
+A curated, personal distribution repository for managing, discovering, and installing **AI Agent Skills** (`SKILL.md`), **Agent Instructions/Profiles** (`.agent.md` / `instructions.md`), **Plugins**, **Instructions**, and **Model Context Protocol (MCP)** configurations across multiple AI coding CLIs (**Claude Code**, **GitHub Copilot CLI**, **AGY / Antigravity CLI**, **Gemini CLI**, **Codex CLI**, **OpenCode**).
 
-This repository acts as your single source of truth for custom skills and agent behavior rules, allows syncing across machines, and manages vendored upstream skills without cluttering your main git history.
+This repository acts as your single source of truth for custom skills and agent behavior rules, enables zero-effort onboarding, performs incremental local syncing across multiple upstream git repositories, and manages vendored community assets without cluttering your main git history.
+
+---
+
+
+### 1. Update & Sync Upstream Repositories
+Pull and incrementally sync skills, agents, plugins, instructions, and MCP servers from configured upstream repositories:
+```bash
+./update.sh
+```
+*This clones/pulls remote sources (Anthropic Skills, Awesome Copilot, MCP Reference Servers) into `upstream/` and incrementally syncs their assets into your local `skills/`, `agents/`, `plugins/`, `instructions/`, and `mcp/` directories.*
+
+You can also pull and sync any custom git repository URL on the fly:
+```bash
+./update.sh https://github.com/github/awesome-copilot.git
+```
+
+### 2. Install to Your Target CLIs
+Run the installer to deploy all curated assets specified in `manifest.yaml` to your active CLI directories:
+```bash
+chmod +x install.sh
+./install.sh agy copilot       # Install for specific CLIs
+./install.sh --all             # Install for all 6 supported CLIs
+```
+*(If `upstream/` has not been synced yet, `./install.sh` will automatically prompt and run `./update.sh` for you first!)*
+
+---
+
+## 💡 Key Features & Use Cases
+
+1. **Multi-Repository Asset Syncing**: Automatically clone and traverse external community repos (such as [Awesome Copilot](https://github.com/github/awesome-copilot), [Anthropic Skills](https://github.com/anthropics/skills), and [MCP Reference Servers](https://github.com/modelcontextprotocol/servers)) to incrementally sync skills, agents, instructions, plugins, MCP servers, and hooks into your local workspace.
+2. **Curated Batch Installation (`manifest.yaml`)**: Install curated sets of skills, agent personas, and MCP servers across CLIs in a single command.
+3. **On-Demand Targeted Installation**: Install specific individual skills, agent profiles, or MCP servers on demand without editing configuration files (e.g., `./install.sh --skills code-review agy` or `./install.sh --mcp sqlite agy`).
+4. **Isolated Custom Extensions**: Maintain private or team-specific custom skills under `skills/custom/`, `agents/custom/`, or `mcp/custom/` without risk of merge conflicts or upstream overwrite.
 
 ---
 
@@ -12,312 +45,136 @@ This repository acts as your single source of truth for custom skills and agent 
 ai-agent-skills/
 ├── README.md
 ├── LICENSE
-├── install.sh                  # Installs curated skills & agents from manifest.yaml
-├── revert.sh                   # Reverts/Uninstalls skills & agents in manifest.yaml
-├── update.sh                   # Refreshes upstream skill sources (git clone/pull)
-├── manifest.yaml               # Curated list of active skills & agents to install
-├── skills.md                   # Central skills developer handbook
+├── install.sh                  # Installer for curated (manifest.yaml) & targeted assets
+├── revert.sh                   # Reverts/Uninstalls active assets from CLI folders
+├── update.sh                   # Multi-repo updater & asset traversal script
+├── manifest.yaml               # Curated list of active skills, agents, and MCPs to install
 ├── ai-agent-skills.conf.example # Example path override configuration
-├── skills/                     # Active file-based skills (category-organized)
-│   ├── anthropic/              # Skills adapted from Anthropic
-│   ├── github/                 # Skills adapted from GitHub
-│   └── custom/                 # Your own custom skills (e.g. devops-export, aws-security)
-├── agents/                     # Active agent instruction profiles (category-organized)
-│   ├── anthropic/              # Anthropic agent templates (e.g. coder-profile)
-│   ├── github/                 # GitHub Copilot agent profiles (e.g. copilot-profile)
-│   └── custom/                 # Your custom agent instructions (e.g. devops-agent)
-├── upstream/                   # Untouched clones of remote repositories (ignored by git)
-│   ├── anthropic-skills/
-│   └── awesome-copilot/
-└── docs/                       # Supporting documentation
-    └── mcp-configuration.md    # Guide on MCP servers (configured separately)
-```
-
----
-
-## ⚡ Quick Start
-
-### 1. Update Upstream Repositories
-Pull the latest official skills from Anthropic and GitHub:
-```bash
-./update.sh
-```
-*This clones or pulls remote resources to `upstream/` without installing them.*
-
-### 2. Configure Your Custom Paths (Optional)
-If you want to configure or override target paths for Gemini, Codex, OpenCode, or other CLIs:
-```bash
-cp ai-agent-skills.conf.example ai-agent-skills.conf
-```
-Edit `ai-agent-skills.conf` as needed. If not configured, the installer will prompt you and offer to write to `~/.ai-agent-skills.conf`.
-
-### 3. Run the Installer
-Run the installer interactively to copy both skills and agents:
-```bash
-chmod +x install.sh
-./install.sh
+├── skills/                     # Local skills (category & repo-organized)
+│   ├── anthropic-skills/       # Synced skills from Anthropic
+│   ├── awesome-copilot/        # Synced skills from Awesome Copilot
+│   ├── github/                 # Curated GitHub skills
+│   └── custom/                 # Custom local skills (e.g. devops-export, aws-security)
+├── agents/                     # Local agent instructions & profiles
+│   ├── anthropic-skills/       # Anthropic agent templates
+│   ├── awesome-copilot/        # Awesome Copilot agent profiles (e.g. devops-expert.agent.md)
+│   └── custom/                 # Custom agent profiles (e.g. devops-agent)
+├── mcp/                        # Model Context Protocol server configurations & templates
+│   ├── custom/                 # Free open-source templates (sqlite.json, filesystem.json, etc.)
+│   └── mcp-servers/            # Synced reference MCP servers from modelcontextprotocol/servers
+├── plugins/                    # Synced plugin extensions
+├── instructions/               # Synced instruction files
+├── hooks/                      # Synced workspace hooks
+└── upstream/                   # Local clones of remote repositories (git-ignored)
+    ├── anthropic-skills/
+    ├── awesome-copilot/
+    └── mcp-servers/
 ```
 
 ---
 
 ## ⚙️ Installer Options (`install.sh`)
 
-`install.sh` acts like a package manager (e.g., Homebrew) for skills and agent instructions. It supports the following flags:
+`install.sh` acts like a package manager (e.g., Homebrew) for AI skills, agents, plugins, instructions, and MCP servers.
 
 | Flag / Command | Description | Example |
 |---|---|---|
 | `-h`, `--help` | Show usage guidelines and descriptions | `./install.sh --help` |
-| `-a`, `--all` | Install skills & agents for all six supported CLIs | `./install.sh --all` |
+| `-a`, `--all` | Install all manifest assets for all 6 supported CLIs | `./install.sh --all` |
 | `-f`, `--force` | Overwrite existing assets at destinations without confirmation | `./install.sh --force claude` |
 | `-d`, `--dry-run` | Preview installation steps without copying files | `./install.sh --dry-run` |
 | `-l`, `--list` | List supported CLIs and their installation status | `./install.sh --list` |
 | `-s`, `--status` | Show detailed configuration, skills, and agents status | `./install.sh --status` |
-| `[CLIs...]` | Specifying target CLIs directly (space-separated) | `./install.sh claude agy` |
+| `--skills <name> [cli]` | Install a specific skill folder/file directly | `./install.sh --skills code-review agy` |
+| `--agents <name> [cli]` | Install a specific agent profile directly | `./install.sh --agents devops-expert claude` |
+| `--plugins <name> [cli]` | Install a specific plugin directly | `./install.sh --plugins uizze copilot` |
+| `--instructions <n> [cli]` | Install specific instruction files directly | `./install.sh --instructions attester copilot` |
+| `--mcp <name> [cli]` | Install specific MCP server configurations directly | `./install.sh --mcp sqlite agy` |
+| `[CLIs...]` | Specify target CLIs directly (space-separated) | `./install.sh claude agy` |
 
 ### Installation Examples
-* **Preview what would be installed for AGY and Copilot:**
+
+* **Install a single skill to AGY CLI:**
+  ```bash
+  ./install.sh --skills code-review agy
+  ```
+* **Install an MCP server template to AGY CLI:**
+  ```bash
+  ./install.sh --mcp sqlite agy
+  ```
+* **Preview batch installation from `manifest.yaml` for AGY and Copilot:**
   ```bash
   ./install.sh --dry-run agy copilot
   ```
-* **Install for Claude Code and force-overwrite existing assets:**
-  ```bash
-  ./install.sh --force claude
-  ```
-* **Check current status of installed skills & agents:**
+* **Check current status across all configured CLIs:**
   ```bash
   ./install.sh --status
-  ```
-  *Produces output like:*
-  ```text
-  Claude Code
-  Skills Destination:
-    ~/.claude/skills
-  Skills Installed:
-    5
-
-  Agents Destination:
-    ~/.claude/agents
-  Agents Installed:
-    3
-
-  Last Updated:
-    2026-07-15 22:05:00
-  ----------------------------------------
   ```
 
 ---
 
-## 🗑️ How to Uninstall Skills & Agents
+## 📋 Manifest File Format (`manifest.yaml`)
 
-You can uninstall/revert installed assets either automatically using the reverter script or manually.
+When running `./install.sh [CLIs...]`, the script reads [manifest.yaml](file:///Main_Workspace/AIops-MLops/workspace/skill_and_agents-repo/manifest.yaml) to determine which items to batch install:
 
-### Using the Reverter Script (`revert.sh`)
-The `revert.sh` script selectively removes only the active skills and agents listed in `manifest.yaml` from your target CLI's folders, leaving any other files intact. It also performs post-cleanup, deleting empty category directories and cleaning up `.last_installed` stamps.
+```yaml
+skills:
+  - anthropic/debugging
+  - anthropic/python
+  - github/code-review
+  - custom/devops-export
+  - custom/aws-security
 
-| Flag / Command | Description | Example |
-|---|---|---|
-| `-h`, `--help` | Show usage guidelines and descriptions | `./revert.sh --help` |
-| `-a`, `--all` | Revert skills & agents for all six supported CLIs | `./revert.sh --all` |
-| `-f`, `--force` | Revert assets at destinations without confirmation | `./revert.sh --force claude` |
-| `-d`, `--dry-run` | Preview deletion steps without removing files | `./revert.sh --dry-run` |
-| `[CLIs...]` | Specifying target CLIs directly (space-separated) | `./revert.sh claude agy` |
+agents:
+  - anthropic/coder-profile
+  - github/copilot-profile
+  - custom/devops-agent
 
-#### Revert Examples
-* **Preview what would be reverted for Claude:**
-  ```bash
-  ./revert.sh --dry-run claude
-  ```
-* **Force revert skills & agents for all CLIs:**
-  ```bash
-  ./revert.sh --force --all
-  ```
+mcp:
+  - custom/sqlite.json
+  # - custom/filesystem.json
+  # - custom/fetch.json
 
-### Manual Uninstallation
-To remove installed assets manually, delete the folders under the respective CLI's directories:
-```bash
-rm -rf ~/.claude/skills/custom/aws-security
-rm -rf ~/.claude/agents/custom/devops-agent
+plugins:
+  # - awesome-copilot/uizze
+
+instructions:
+  # - awesome-copilot/attester-verify-packages.instructions.md
 ```
 
 ---
 
-## 💻 CLI Integration, Skills, Agents & MCP Setup Guide
+## 📍 Default CLI Target Paths
 
-The installer copies `SKILL.md` folders into each CLI's designated skills directory and `instructions.md` folders into designated agents directory. Below is the detailed integration handbook for all six supported CLIs.
+`install.sh` and `revert.sh` support out-of-the-box target path fallbacks for all 6 supported CLIs:
 
----
+| CLI Tool | Target Skills Directory | Target Agents Directory | Target MCP Directory |
+|---|---|---|---|
+| **Claude Code** (`claude`) | `~/.claude/skills` | `~/.claude/agents` | `~/.claude/mcp` |
+| **GitHub Copilot** (`copilot`) | `~/.copilot/skills` | `~/.copilot/agents` | `~/.copilot/mcp` |
+| **AGY / Antigravity CLI** (`agy`) | `~/.gemini/antigravity-cli/builtin/skills` | `~/.agents/agents` | `~/.agents/mcp` |
+| **Gemini CLI** (`gemini`) | `~/.gemini/skills` | `~/.gemini/agents` | `~/.gemini/mcp` |
+| **Codex CLI** (`codex`) | `~/.codex/skills` | `~/.codex/agents` | `~/.codex/mcp` |
+| **OpenCode** (`opencode`) | `~/.opencode/skills` | `~/.opencode/agents` | `~/.opencode/mcp` |
 
-### 1. Claude Code
-* **Default Skills Location**: `~/.claude/skills`
-* **Default Agents Location**: `~/.claude/agents`
-
-#### How to Use Skills & Agents:
-* **Skills**: Placed under `~/.claude/skills/<category>/<skill-name>/SKILL.md`. Claude automatically loads these skills at startup. Trigger them in chat by referencing the skill name or context (e.g. *"Perform a security audit using our devsecops skill"*).
-* **Agents**: Placed under `~/.claude/agents/<category>/<agent-name>/instructions.md`. Use these to configure system personas. You can launch Claude with a specific agent's instructions by passing it as a flag or loading it into the environment.
-
-#### Model Context Protocol (MCP) Configuration:
-Claude Code reads MCP server configurations from the standard Claude Desktop configuration file.
-* **Config Path**: `~/.claude/claude_desktop_config.json`
-* **Configuration Format**:
-  ```json
-  {
-    "mcpServers": {
-      "sqlite": {
-        "command": "uvx",
-        "args": ["mcp-server-sqlite", "--db-path", "~/development.db"]
-      },
-      "postgres": {
-        "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-postgres", "postgresql://localhost/mydb"]
-      }
-    }
-  }
-  ```
-* **CLI Integration Flag**: You can launch Claude Code referencing a specific server:
-  ```bash
-  claude --mcp sqlite
-  ```
+> [!TIP]
+> To customize any path, copy `ai-agent-skills.conf.example` to `ai-agent-skills.conf` and export custom environment variable paths (e.g. `export AGY_SKILLS_PATH="~/.agents/skills"`).
 
 ---
 
-### 2. GitHub Copilot CLI
-* **Default Skills Location**: `~/.copilot/skills`
-* **Default Agents Location**: `~/.copilot/agents`
+## 🗑️ Reverting / Uninstalling (`revert.sh`)
 
-#### How to Use Skills & Agents:
-* **Skills**: Copilot uses skills located in `~/.copilot/skills` to expand completion patterns and code summaries. Trigger them using CLI commands or slash commands inside the copilot shell environment.
-* **Agents**: Copilot reads global behavior rules from `~/.copilot/agents`. These profiles guide prompt formation, response formatting, and default library versions used in completions.
-
-#### Model Context Protocol (MCP) Configuration:
-GitHub Copilot CLI does not support native MCP server execution directly. Instead, MCP servers are configured in the IDE host (VS Code or Cursor) where the Copilot extension connects.
-* **VS Code Path**: Configure via `settings.json` under your Copilot or secondary MCP bridge extensions.
-* **Configuration Format**:
-  ```json
-  {
-    "github.copilot.mcp.servers": {
-      "filesystem": {
-        "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/project"]
-      }
-    }
-  }
-  ```
-
----
-
-### 3. AGY CLI
-* **Default Skills Location**: `~/.agents/skills`
-* **Default Agents Location**: `~/.agents/agents`
-
-#### How to Use Skills & Agents:
-* **Skills**: AGY loads dynamic toolkits and schemas from `~/.agents/skills`. Once installed, AGY agents can call tools declared under these skills.
-* **Agents**: Personalities and system directives are loaded from `~/.agents/agents`. Run specific agents using the executable:
-  ```bash
-  agy --agent custom/devops-agent
-  ```
-
-#### Model Context Protocol (MCP) Configuration:
-AGY integrates natively with MCP servers to add tools to its subagents.
-* **Config Path**: `~/.agents/mcp.json`
-* **Configuration Format**:
-  ```json
-  {
-    "servers": {
-      "github": {
-        "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-github"],
-        "env": {
-          "GITHUB_PERSONAL_ACCESS_TOKEN": "YOUR_TOKEN"
-        }
-      }
-    }
-  }
-  ```
-
----
-
-### 4. Gemini CLI
-* **Default Skills Location**: `~/.gemini/skills` (Configure in `ai-agent-skills.conf`)
-* **Default Agents Location**: `~/.gemini/agents` (Configure in `ai-agent-skills.conf`)
-
-#### How to Use Skills & Agents:
-* **Skills**: Gemini CLI scans the skills directory for rule files to feed into the system instructions API call.
-* **Agents**: Agent configurations are read at runtime. Launch the CLI loading a specific profile:
-  ```bash
-  gemini --profile custom/devops-agent
-  ```
-
-#### Model Context Protocol (MCP) Configuration:
-Integrate external database and documentation tools using MCP.
-* **Config Path**: `~/.gemini/mcp.json`
-* **Configuration Format**:
-  ```json
-  {
-    "mcp": {
-      "servers": {
-        "fetch": {
-          "command": "uvx",
-          "args": ["mcp-server-fetch"]
-        }
-      }
-    }
-  }
-  ```
-
----
-
-### 5. Codex CLI
-* **Default Skills Location**: `~/.codex/skills` (Configure in `ai-agent-skills.conf`)
-* **Default Agents Location**: `~/.codex/agents` (Configure in `ai-agent-skills.conf`)
-
-#### How to Use Skills & Agents:
-* **Skills**: Codex dynamically compiles prompt expansions from `~/.codex/skills` when performing file completions.
-* **Agents**: Select system behavior profiles loaded from `~/.codex/agents` using the Codex execution selector.
-
-#### Model Context Protocol (MCP) Configuration:
-* **Config Path**: `~/.codex/mcp.json`
-* **Configuration Format**:
-  ```json
-  {
-    "mcpServers": {
-      "memory": {
-        "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-memory"]
-      }
-    }
-  }
-  ```
-
----
-
-### 6. OpenCode
-* **Default Skills Location**: `~/.opencode/skills` (Configure in `ai-agent-skills.conf`)
-* **Default Agents Location**: `~/.opencode/agents` (Configure in `ai-agent-skills.conf`)
-
-#### How to Use Skills & Agents:
-* **Skills**: OpenCode reads prompt rule mappings from `~/.opencode/skills` to structure standard workspace completion directives.
-* **Agents**: System instructions are loaded from `~/.opencode/agents` to set global preferences (e.g. read-only, strict types).
-
-#### Model Context Protocol (MCP) Configuration:
-* **Config Path**: `~/.opencode/mcp.json`
-* **Configuration Format**:
-  ```json
-  {
-    "mcp": {
-      "servers": {
-        "sqlite": {
-          "command": "uvx",
-          "args": ["mcp-server-sqlite", "--db-path", "/var/data/app.db"]
-        }
-      }
-    }
-  }
-  ```
+To remove active manifest items from your CLI directories cleanly:
+```bash
+./revert.sh agy             # Revert active manifest assets from AGY
+./revert.sh --all          # Revert active manifest assets across all 6 CLIs
+./revert.sh --dry-run agy  # Preview deletion steps without removing files
+```
 
 ---
 
 ## 🤝 Contributing
 
 1. Fork this repository.
-2. Add your custom skills under `skills/custom/` or agent profiles under `agents/custom/`.
+2. Add custom skills under `skills/custom/`, custom agent profiles under `agents/custom/`, or custom MCP templates under `mcp/custom/`.
 3. Submit a Pull Request!

@@ -1,9 +1,8 @@
 # manifest.yaml
 #
-# List the skills and agent profiles you want to install.
-# Only folders listed here will be copied by install.sh.
+# List the skills, agents, plugins, instructions, and MCP configs you want to install.
+# Only items listed here will be copied during batch 'install.sh' runs.
 # Keep the syntax: "  - <category>/<name>"
-# Inline comments are supported.
 
 skills:
   - anthropic/debugging
@@ -16,3 +15,14 @@ agents:
   - anthropic/coder-profile
   - github/copilot-profile
   - custom/devops-agent
+
+plugins:
+  # - awesome-copilot/uizze
+
+instructions:
+  # - awesome-copilot/attester-verify-packages.instructions.md
+
+mcp:
+  - custom/sqlite.json
+  # - custom/filesystem.json
+  # - custom/fetch.json
