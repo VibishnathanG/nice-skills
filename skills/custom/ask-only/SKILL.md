@@ -1,3 +1,8 @@
+---
+name: ask-only
+description: Enforces a strict advisory read-only workflow without invoking file-modifying tools.
+---
+
 # Ask-Only / Advisory Mode Skill
 # Category: Developer Productivity & Code Review
 

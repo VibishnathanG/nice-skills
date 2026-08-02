@@ -1,3 +1,8 @@
+---
+name: terraform-review
+description: Ensures Infrastructure as Code written in Terraform complies with AWS/Azure/GCP foundational benchmarks and modular design.
+---
+
 # Terraform Quality & Security Review Skill
 # Category: IaC / Cloud Engineering
 

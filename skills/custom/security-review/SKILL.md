@@ -1,3 +1,8 @@
+---
+name: security-review
+description: Performs static application security testing (SAST) for OWASP Top 10 vulnerabilities, injection vectors, and cryptography.
+---
+
 # Security Review & Code Auditing Skill
 # Category: DevSecOps / AppSec
 

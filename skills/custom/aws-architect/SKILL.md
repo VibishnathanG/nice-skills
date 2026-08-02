@@ -1,3 +1,8 @@
+---
+name: aws-architect
+description: Applies AWS Well-Architected Framework pillars for reliability, security, performance, cost optimization, and observability.
+---
+
 # AWS Well-Architected Advisor Skill
 # Category: Cloud Architecture
 

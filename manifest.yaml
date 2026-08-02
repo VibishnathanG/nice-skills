@@ -10,19 +10,31 @@ skills:
   - github/code-review
   - custom/devops-export
   - custom/aws-security
+  - custom/devsecops-pipeline-audit
+  - custom/aiops-log-anomaly-analyzer
+  - custom/mlops-model-governance
+  - custom/cloud-multi-architect
+  - custom/linux-network-troubleshooter
 
 agents:
   - anthropic/coder-profile
   - github/copilot-profile
   - custom/devops-agent
+  - custom/devsecops-engineer.agent.md
+  - custom/aiops-mlops-architect.agent.md
+  - custom/site-reliability-engineer.agent.md
+
+instructions:
+  - custom/devsecops-compliance.instructions.md
+  - custom/mlops-pipeline-standards.instructions.md
+  - custom/cloud-infrastructure-as-code.instructions.md
+  - custom/python-async-high-performance.instructions.md
+  - custom/system-design-reliability.instructions.md
 
 plugins:
   # - awesome-copilot/uizze
 
-instructions:
-  # - awesome-copilot/attester-verify-packages.instructions.md
-
 mcp:
-  - custom/sqlite.json
-  # - custom/filesystem.json
-  # - custom/fetch.json
+  # - custom/sqlite.json
+  - custom/filesystem.json
+  - custom/fetch.json

@@ -1,3 +1,8 @@
+---
+name: kubernetes-review
+description: Validates Kubernetes manifests against CIS Kubernetes Benchmark rules, resource limits, security contexts, and probes.
+---
+
 # Kubernetes Manifest Auditor Skill
 # Category: DevOps / Container Orchestration
 

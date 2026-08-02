@@ -6,6 +6,9 @@ This repository acts as your single source of truth for custom skills and agent 
 
 ---
 
+## ⚡ Zero-Effort Quick Start
+
+For anyone cloning this repository, getting all upstream skills, agents, and MCP servers running takes just **two commands**:
 
 ### 1. Update & Sync Upstream Repositories
 Pull and incrementally sync skills, agents, plugins, instructions, and MCP servers from configured upstream repositories:
@@ -27,6 +30,75 @@ chmod +x install.sh
 ./install.sh --all             # Install for all 6 supported CLIs
 ```
 *(If `upstream/` has not been synced yet, `./install.sh` will automatically prompt and run `./update.sh` for you first!)*
+
+---
+
+## 🤖 How Each CLI Uses Assets (Auto-Picked vs Explicit)
+
+| CLI Tool | Asset Type | Triggering Mechanism | How It Works |
+|---|---|---|---|
+| **Claude Code** (`claude`) | **Skills** | 🤖 **Auto-Picked** | Loaded at startup. Claude matches your prompt against the skill's `description:`. E.g., *"Audit my CI/CD pipeline"* -> triggers `devsecops-pipeline-audit`. |
+| | **Agents** | 🤖 **Auto-Picked & CLI Flag** | Auto-loads global rules from `~/.claude/agents/`. You can also launch a persona directly: `claude --system-prompt-file ~/.claude/agents/custom/devsecops-engineer.agent.md`. |
+| | **MCP** | 🤖 **Auto-Picked** | Spawns configured MCP tools automatically at startup. |
+| **AGY CLI** (`agy`) | **Skills** | 🤖 **Auto-Picked** | AGY loads all skills under `builtin/skills` as available system instructions. Prompts auto-trigger relevant skills. |
+| | **Agents** | 🎯 **Explicitly Triggered** | Launch specific subagent personas using the `--agent` flag: `agy --agent custom/devsecops-engineer` or `agy --agent custom/aiops-mlops-architect`. |
+| | **MCP** | 🤖 **Auto-Picked** | AGY auto-spawns all MCP servers in `~/.agents/mcp/` at startup. |
+| **GitHub Copilot** (`copilot`) | **Skills** | 🤖 **Auto-Picked & Mention** | Auto-indexes prompt expansion skills. You can also mention skills in chat or via slash commands. |
+| | **Agents** | 🤖 **Auto-Picked** | Reads rules in `~/.copilot/agents` to steer code formatting, architecture, and libraries. |
+
+---
+
+## ⚡ Token Consumption & Performance
+
+> [!NOTE]
+> **Does installing many skills increase token consumption for unused skills?**  
+> **NO.** Modern AI CLIs (Claude Code, AGY, Copilot) use **Lazy / Deferred Context Injection**:
+> - **Skills Indexing**: At startup, only lightweight skill metadata (`name` and `description`, ~20 tokens) is indexed.
+> - **Lazy Loading**: The full `SKILL.md` body (which may contain thousands of tokens) is **ONLY loaded into the active token context when the skill is explicitly matched or triggered** by your prompt.
+> - Installing 50+ skills adds virtually zero token overhead to your normal chat conversations!
+
+---
+
+## 🔍 How to View & Inspect Installed Assets
+
+### 1. Using Installer Commands
+```bash
+./install.sh --status   # Detailed status, paths, installed counts & timestamps for all CLIs
+./install.sh --list     # List installed CLI availability on your system
+```
+
+### 2. Manual Directory Inspection (Single Block for All 6 CLIs)
+```bash
+# --- AGY / Antigravity CLI ---
+ls -la ~/.gemini/antigravity-cli/builtin/skills/   # Skills
+ls -la ~/.agents/agents/                            # Agents & Instructions
+ls -la ~/.agents/mcp/                               # MCP configurations
+
+# --- Claude Code ---
+ls -la ~/.claude/skills/                            # Skills
+ls -la ~/.claude/agents/                            # Agents & Instructions
+ls -la ~/.claude/mcp/                               # MCP configurations
+
+# --- GitHub Copilot CLI ---
+ls -la ~/.copilot/skills/                           # Skills
+ls -la ~/.copilot/agents/                           # Agents & Instructions
+ls -la ~/.copilot/mcp/                              # MCP configurations
+
+# --- Gemini CLI ---
+ls -la ~/.gemini/skills/                            # Skills
+ls -la ~/.gemini/agents/                            # Agents & Instructions
+ls -la ~/.gemini/mcp/                               # MCP configurations
+
+# --- Codex CLI ---
+ls -la ~/.codex/skills/                             # Skills
+ls -la ~/.codex/agents/                             # Agents & Instructions
+ls -la ~/.codex/mcp/                                # MCP configurations
+
+# --- OpenCode ---
+ls -la ~/.opencode/skills/                          # Skills
+ls -la ~/.opencode/agents/                          # Agents & Instructions
+ls -la ~/.opencode/mcp/                             # MCP configurations
+```
 
 ---
 
@@ -54,16 +126,17 @@ ai-agent-skills/
 │   ├── anthropic-skills/       # Synced skills from Anthropic
 │   ├── awesome-copilot/        # Synced skills from Awesome Copilot
 │   ├── github/                 # Curated GitHub skills
-│   └── custom/                 # Custom local skills (e.g. devops-export, aws-security)
+│   └── custom/                 # Custom local skills (e.g. devsecops-pipeline-audit)
 ├── agents/                     # Local agent instructions & profiles
 │   ├── anthropic-skills/       # Anthropic agent templates
 │   ├── awesome-copilot/        # Awesome Copilot agent profiles (e.g. devops-expert.agent.md)
-│   └── custom/                 # Custom agent profiles (e.g. devops-agent)
+│   └── custom/                 # Custom agent profiles (e.g. devsecops-engineer.agent.md)
+├── instructions/               # Local custom instruction files
+│   └── custom/                 # DevSecOps, MLOps, Async Python, Reliability standards
 ├── mcp/                        # Model Context Protocol server configurations & templates
 │   ├── custom/                 # Free open-source templates (sqlite.json, filesystem.json, etc.)
 │   └── mcp-servers/            # Synced reference MCP servers from modelcontextprotocol/servers
 ├── plugins/                    # Synced plugin extensions
-├── instructions/               # Synced instruction files
 ├── hooks/                      # Synced workspace hooks
 └── upstream/                   # Local clones of remote repositories (git-ignored)
     ├── anthropic-skills/
@@ -86,9 +159,9 @@ ai-agent-skills/
 | `-l`, `--list` | List supported CLIs and their installation status | `./install.sh --list` |
 | `-s`, `--status` | Show detailed configuration, skills, and agents status | `./install.sh --status` |
 | `--skills <name> [cli]` | Install a specific skill folder/file directly | `./install.sh --skills code-review agy` |
-| `--agents <name> [cli]` | Install a specific agent profile directly | `./install.sh --agents devops-expert claude` |
+| `--agents <name> [cli]` | Install a specific agent profile directly | `./install.sh --agents devops-engineer claude` |
 | `--plugins <name> [cli]` | Install a specific plugin directly | `./install.sh --plugins uizze copilot` |
-| `--instructions <n> [cli]` | Install specific instruction files directly | `./install.sh --instructions attester copilot` |
+| `--instructions <n> [cli]` | Install specific instruction files directly | `./install.sh --instructions devsecops-compliance copilot` |
 | `--mcp <name> [cli]` | Install specific MCP server configurations directly | `./install.sh --mcp sqlite agy` |
 | `[CLIs...]` | Specify target CLIs directly (space-separated) | `./install.sh claude agy` |
 
@@ -96,7 +169,7 @@ ai-agent-skills/
 
 * **Install a single skill to AGY CLI:**
   ```bash
-  ./install.sh --skills code-review agy
+  ./install.sh --skills devsecops-pipeline-audit agy
   ```
 * **Install an MCP server template to AGY CLI:**
   ```bash
@@ -124,22 +197,30 @@ skills:
   - github/code-review
   - custom/devops-export
   - custom/aws-security
+  - custom/devsecops-pipeline-audit
+  - custom/aiops-log-anomaly-analyzer
+  - custom/mlops-model-governance
+  - custom/cloud-multi-architect
+  - custom/linux-network-troubleshooter
 
 agents:
   - anthropic/coder-profile
   - github/copilot-profile
   - custom/devops-agent
-
-mcp:
-  - custom/sqlite.json
-  # - custom/filesystem.json
-  # - custom/fetch.json
-
-plugins:
-  # - awesome-copilot/uizze
+  - custom/devsecops-engineer.agent.md
+  - custom/aiops-mlops-architect.agent.md
+  - custom/site-reliability-engineer.agent.md
 
 instructions:
-  # - awesome-copilot/attester-verify-packages.instructions.md
+  - custom/devsecops-compliance.instructions.md
+  - custom/mlops-pipeline-standards.instructions.md
+  - custom/cloud-infrastructure-as-code.instructions.md
+  - custom/python-async-high-performance.instructions.md
+  - custom/system-design-reliability.instructions.md
+
+mcp:
+  - custom/filesystem.json
+  - custom/fetch.json
 ```
 
 ---
@@ -156,9 +237,6 @@ instructions:
 | **Gemini CLI** (`gemini`) | `~/.gemini/skills` | `~/.gemini/agents` | `~/.gemini/mcp` |
 | **Codex CLI** (`codex`) | `~/.codex/skills` | `~/.codex/agents` | `~/.codex/mcp` |
 | **OpenCode** (`opencode`) | `~/.opencode/skills` | `~/.opencode/agents` | `~/.opencode/mcp` |
-
-> [!TIP]
-> To customize any path, copy `ai-agent-skills.conf.example` to `ai-agent-skills.conf` and export custom environment variable paths (e.g. `export AGY_SKILLS_PATH="~/.agents/skills"`).
 
 ---
 
